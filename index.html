@@ -1,0 +1,2480 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#11151c" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:;" />
+  <title>PrivateConnect — 極致隱私通訊</title>
+  <style>
+    :root {
+      --bg-rail: #11151c;
+      --bg-list: #181e27;
+      --bg-chat: #0f1319;
+      --bg-surface: #1e2633;
+      --bg-surface-hover: #263040;
+      --bg-input: #1b222d;
+      --border: #283244;
+      --text-primary: #eef2f7;
+      --text-secondary: #9aa7b8;
+      --text-muted: #67758a;
+      --accent: #06c755;
+      --accent-hover: #05b34c;
+      --accent-soft: rgba(6, 199, 85, 0.14);
+      --bubble-me: #06c755;
+      --bubble-me-text: #ffffff;
+      --bubble-peer: #222b38;
+      --bubble-peer-text: #eef2f7;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --warning: #f59e0b;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --radius: 14px;
+    }
+
+    [data-theme="light"] {
+      --bg-rail: #232a36;
+      --bg-list: #ffffff;
+      --bg-chat: #8cabd9;
+      --bg-surface: #f4f6f9;
+      --bg-surface-hover: #e9edf3;
+      --bg-input: #ffffff;
+      --border: #e1e6ee;
+      --text-primary: #1a202c;
+      --text-secondary: #5a6678;
+      --text-muted: #8a96a8;
+      --accent: #06c755;
+      --accent-hover: #05b34c;
+      --accent-soft: rgba(6, 199, 85, 0.12);
+      --bubble-me: #8ce668;
+      --bubble-me-text: #111827;
+      --bubble-peer: #ffffff;
+      --bubble-peer-text: #1a202c;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", Roboto, sans-serif;
+      background: var(--bg-chat);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    body.privacy-no-select {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body.privacy-blurred #app {
+      filter: blur(18px) brightness(0.6);
+      pointer-events: none;
+    }
+
+    /* Layout */
+    #app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      transition: filter 0.2s ease;
+    }
+
+    /* Left Navigation Rail */
+    .nav-rail {
+      width: 66px;
+      background: var(--bg-rail);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 0;
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .avatar-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #06c755, #0099ff);
+      color: #fff;
+      font-weight: 700;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      margin-bottom: 18px;
+      position: relative;
+    }
+
+    .avatar-btn .status-dot {
+      position: absolute;
+      bottom: -3px;
+      right: -3px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg-rail);
+    }
+
+    .nav-items {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      width: 100%;
+      align-items: center;
+    }
+
+    .nav-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      align-items: center;
+    }
+
+    .rail-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: #8b98ab;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+
+    .rail-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .rail-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .rail-btn.danger:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .rail-badge {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Middle Panel: Chat List / Views */
+    .side-panel {
+      width: 310px;
+      background: var(--bg-list);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .side-header {
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .side-title {
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .e2ee-pill {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      letter-spacing: 0.2px;
+    }
+
+    .search-wrap {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: var(--text-primary);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .chat-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      position: relative;
+    }
+
+    .chat-item:hover {
+      background: var(--bg-surface-hover);
+    }
+
+    .chat-item.active {
+      background: var(--accent-soft);
+    }
+
+    .chat-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .chat-avatar .online-ring {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--bg-list);
+      background: #64748b;
+    }
+
+    .chat-avatar .online-ring.online {
+      background: var(--accent);
+    }
+
+    .chat-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chat-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+
+    .chat-name {
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chat-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .chat-row-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chat-preview {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .unread-badge {
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Main Chat Area */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-chat);
+      min-width: 0;
+      position: relative;
+    }
+
+    .chat-header {
+      height: 62px;
+      background: var(--bg-list);
+      border-bottom: 1px solid var(--border);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .chat-header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-back-btn {
+      display: none;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 8px;
+    }
+
+    .header-title-wrap {
+      min-width: 0;
+    }
+
+    .header-name {
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chat-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-surface-hover);
+    }
+
+    .icon-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .icon-btn.danger {
+      color: var(--danger);
+    }
+
+    /* Messages Container */
+    .messages-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .system-banner {
+      align-self: center;
+      background: rgba(6, 199, 85, 0.12);
+      border: 1px solid rgba(6, 199, 85, 0.25);
+      color: var(--text-secondary);
+      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      max-width: 520px;
+      text-align: center;
+      margin: 6px 0;
+    }
+
+    [data-theme="light"] .system-banner {
+      background: rgba(255, 255, 255, 0.82);
+      color: #334155;
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 78%;
+    }
+
+    .msg-row.me {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .msg-row.peer {
+      align-self: flex-start;
+    }
+
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .msg-bubble-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 16px;
+      word-break: break-word;
+      white-space: pre-wrap;
+      position: relative;
+      font-size: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .msg-row.me .msg-bubble {
+      background: var(--bubble-me);
+      color: var(--bubble-me-text);
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-row.peer .msg-bubble {
+      background: var(--bubble-peer);
+      color: var(--bubble-peer-text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-bubble.sticker-bubble {
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 2px !important;
+    }
+
+    .msg-image {
+      max-width: 240px;
+      max-height: 260px;
+      border-radius: 10px;
+      display: block;
+      cursor: pointer;
+    }
+
+    .msg-meta {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      font-size: 10px;
+      color: var(--text-muted);
+      gap: 2px;
+      flex-shrink: 0;
+      padding-bottom: 2px;
+    }
+
+    [data-theme="light"] .msg-meta {
+      color: #334155;
+    }
+
+    .msg-row.me .msg-meta {
+      align-items: flex-end;
+    }
+
+    .ttl-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--warning);
+      font-weight: 600;
+    }
+
+    /* Composer */
+    .composer-wrap {
+      background: var(--bg-list);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+
+    .composer-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .composer-main {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .composer-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      resize: none;
+      max-height: 120px;
+      min-height: 42px;
+      outline: none;
+    }
+
+    .composer-input:focus {
+      border-color: var(--accent);
+    }
+
+    .send-btn {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+
+    .send-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Sticker Picker */
+    .sticker-popover {
+      position: absolute;
+      bottom: 100%;
+      left: 14px;
+      margin-bottom: 8px;
+      width: 300px;
+      background: var(--bg-list);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 12px;
+      display: none;
+      z-index: 30;
+    }
+
+    .sticker-popover.open {
+      display: block;
+    }
+
+    .sticker-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .sticker-item {
+      background: var(--bg-surface);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+
+    .sticker-item:hover {
+      transform: scale(1.06);
+      border-color: var(--accent);
+    }
+
+    /* Empty State */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+      gap: 14px;
+      color: var(--text-secondary);
+    }
+
+    .empty-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Cards & Controls inside Connect / Privacy views */
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-list);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn:hover {
+      background: var(--bg-surface-hover);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .code-box {
+      width: 100%;
+      min-height: 76px;
+      background: var(--bg-chat);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      color: var(--text-primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      resize: vertical;
+      outline: none;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0;
+    }
+
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #475569;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .slider:before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .slider:before {
+      transform: translateX(18px);
+    }
+
+    /* Modals & Lock Overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 11, 16, 0.85);
+      backdrop-filter: blur(16px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .overlay.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 430px;
+      background: var(--bg-list);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .fingerprint-grid {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-align: center;
+      background: var(--bg-surface);
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px dashed var(--accent);
+      color: var(--accent);
+      line-height: 1.7;
+    }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #111827;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive Mobile */
+    @media (max-width: 780px) {
+      .side-panel {
+        width: 100%;
+        flex: 1;
+      }
+      .main-area {
+        display: none;
+      }
+      #app.mobile-chat-open .side-panel {
+        display: none;
+      }
+      #app.mobile-chat-open .main-area {
+        display: flex;
+      }
+      .mobile-back-btn {
+        display: inline-flex;
+      }
+      .chat-header {
+        height: auto;
+        min-height: 58px;
+        padding: 8px 10px;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chat-header-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+      .chat-header-actions .icon-btn {
+        height: 30px;
+        padding: 0 8px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Left Navigation Rail -->
+    <nav class="nav-rail" aria-label="主導覽">
+      <button class="avatar-btn" id="myAvatarBtn" title="我的隱私身分">
+        <span id="myAvatarText">P</span>
+        <span class="status-dot"></span>
+      </button>
+
+      <div class="nav-items">
+        <button class="rail-btn active" data-tab="chats" title="加密聊天室">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="rail-badge" id="totalUnreadBadge" style="display:none;">0</span>
+        </button>
+
+        <button class="rail-btn" data-tab="connect" title="新增加密連線 (P2P / 雙開測試)">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        </button>
+
+        <button class="rail-btn" data-tab="privacy" title="極致隱私與安全設定">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </button>
+      </div>
+
+      <div class="nav-bottom">
+        <button class="rail-btn" id="themeToggleBtn" title="切換深色 / LINE 經典淺色">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+
+        <button class="rail-btn" id="lockNowBtn" title="立即鎖定畫面 (快捷鍵 Esc)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </button>
+
+        <button class="rail-btn danger" id="panicWipeBtn" title="緊急銷毀所有資料">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Middle Side Panel -->
+    <aside class="side-panel">
+      <!-- Tab 1: Chats -->
+      <div id="tab-chats" class="tab-view" style="display:flex;flex-direction:column;height:100%;">
+        <div class="side-header">
+          <div class="side-title">
+            PrivateConnect
+            <span class="e2ee-pill">E2EE</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" id="newGroupBtn" title="建立加密群組">＋ 群組</button>
+            <button class="icon-btn" id="quickAddBtn" title="建立新連線">＋ 連線</button>
+          </div>
+        </div>
+        <div class="search-wrap">
+          <input type="text" class="search-input" id="chatSearchInput" placeholder="搜尋加密聯絡人..." />
+        </div>
+        <div class="chat-list" id="chatList"></div>
+      </div>
+
+      <!-- Tab 2: Connect / P2P -->
+      <div id="tab-connect" class="tab-view" style="display:none;flex-direction:column;height:100%;">
+        <div class="side-header">
+          <div class="side-title">建立極致隱私連線</div>
+        </div>
+        <div class="panel-scroll">
+          <div class="card">
+            <div class="card-title">
+              <span>⚡ 同瀏覽器雙開即時測試</span>
+              <span class="e2ee-pill">免設定</span>
+            </div>
+            <p class="card-desc">在另一個瀏覽器分頁開啟此 <code>index.html</code>，點擊下方按鈕即可自動配對並進行真實 ECDH + AES-256-GCM 端對端加密通訊。</p>
+            <button class="btn btn-primary" id="discoverLocalTabsBtn">搜尋同瀏覽器分頁並配對</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>🌐 跨裝置 P2P 無伺服器連線 (WebRTC)</span>
+            </div>
+            <p class="card-desc">點對點直連，訊息不經任何伺服器。由發起方產生「邀請碼」，對方貼上後產生「回覆碼」回傳即可建立加密通道。</p>
+            <label style="font-size:12px;color:var(--text-secondary);">步驟 1：發起方建立邀請</label>
+            <button class="btn btn-primary" id="createOfferBtn">產生 P2P 邀請碼</button>
+            <textarea class="code-box" id="offerOutBox" readonly placeholder="邀請碼會出現在這裡（複製傳給對方）..."></textarea>
+            <button class="btn" id="copyOfferBtn">複製邀請碼</button>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0;">
+
+            <label style="font-size:12px;color:var(--text-secondary);">步驟 2：受邀方貼上邀請碼並產生回覆</label>
+            <textarea class="code-box" id="remoteOfferInBox" placeholder="貼上對方給你的邀請碼..."></textarea>
+            <button class="btn btn-primary" id="acceptOfferBtn">接受邀請並產生回覆碼</button>
+            <textarea class="code-box" id="answerOutBox" readonly placeholder="把這個回覆碼傳回給發起方..."></textarea>
+            <button class="btn" id="copyAnswerBtn">複製回覆碼</button>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0;">
+
+            <label style="font-size:12px;color:var(--text-secondary);">步驟 3：發起方貼上回覆碼完成連線</label>
+            <textarea class="code-box" id="remoteAnswerInBox" placeholder="貼上對方回傳的回覆碼..."></textarea>
+            <button class="btn btn-primary" id="finalizeAnswerBtn">完成加密連線</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Privacy Settings -->
+      <div id="tab-privacy" class="tab-view" style="display:none;flex-direction:column;height:100%;">
+        <div class="side-header">
+          <div class="side-title">極致隱私設定</div>
+        </div>
+        <div class="panel-scroll">
+          <div class="card">
+            <div class="card-title">🪪 匿名身分設定</div>
+            <p class="card-desc">不需手機號碼或信箱。僅使用本地隨機生成的 ECDH P-256 金鑰對。</p>
+            <input type="text" class="search-input" id="nicknameInput" placeholder="輸入你的匿名暱稱" maxlength="20" />
+            <div style="font-size:11px;color:var(--text-muted);word-break:break-all;">
+              我的公鑰指紋：<span id="myFingerprintText" style="color:var(--accent);font-family:monospace;">計算中...</span>
+            </div>
+            <button class="btn" id="rotateKeysBtn">重新生成金鑰身分 (換新身分)</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">🛡️ 防窺與痕跡控制</div>
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight:600;font-size:13px;">純記憶體模式 (不留痕跡)</div>
+                <div class="card-desc">關閉分頁即自動銷毀所有對話與金鑰</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optRamOnly" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight:600;font-size:13px;">🌙 當天對話 00:00 自動消除</div>
+                <div class="card-desc">跨過午夜 12 點自動清空當日所有對話紀錄</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optDailyWipe" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight:600;font-size:13px;">隱藏聊天列表預覽</div>
+                <div class="card-desc">側邊欄不顯示最後一則訊息內容</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optHidePreview" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight:600;font-size:13px;">離開視窗自動模糊</div>
+                <div class="card-desc">切換分頁或視窗失焦時自動遮蔽畫面</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optBlurOnLeave" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight:600;font-size:13px;">禁止右鍵與文字複製</div>
+                <div class="card-desc">降低畫面訊息被輕易複製的風險</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optAntiCopy" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight:600;font-size:13px;">跨網路 P2P (使用 STUN)</div>
+                <div class="card-desc">關閉則僅限區域網路 (零外部網路請求)</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optUseStun" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">🔐 螢幕鎖定密碼 (PIN)</div>
+            <p class="card-desc">按下 <code>Esc</code> 或左側鎖頭按鈕可瞬間鎖定畫面。</p>
+            <input type="password" class="search-input" id="pinInput" placeholder="設定解鎖 PIN 碼 (留空則不設密碼)" />
+            <button class="btn btn-primary" id="savePinBtn">儲存鎖定 PIN 碼</button>
+          </div>
+
+          <div class="card" style="border-color:rgba(239,68,68,0.4);">
+            <div class="card-title" style="color:var(--danger);">🔥 緊急銷毀 (Panic Wipe)</div>
+            <p class="card-desc">立即清除記憶體、斷開所有 P2P 連線並清除任何本機儲存資料。</p>
+            <button class="btn btn-danger" id="panicWipeBtn2">立即執行緊急銷毀</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Window -->
+    <main class="main-area">
+      <div id="emptyChatState" class="empty-state">
+        <div class="empty-logo">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <h2 style="color:var(--text-primary);">PrivateConnect 極致隱私通訊</h2>
+        <p style="max-width:440px;">
+          單一 HTML 檔案、零追蹤、無伺服器儲存。採用瀏覽器原生 <strong>ECDH (P-256) + AES-256-GCM</strong> 端對端加密、圖片自動清除 EXIF 位置資訊、支援閱後即焚與一鍵緊急銷毀。
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+          <button class="btn btn-primary" id="emptyGoConnectBtn">建立加密連線 / 雙開測試</button>
+          <button class="btn" id="emptyDemoBotBtn">體驗本地加密模擬對話</button>
+        </div>
+      </div>
+
+      <div id="activeChatView" style="display:none;flex-direction:column;height:100%;">
+        <header class="chat-header">
+          <div class="chat-header-left">
+            <button class="mobile-back-btn" id="mobileBackBtn" title="返回列表">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div class="chat-avatar" id="headerAvatar" style="width:38px;height:38px;font-size:14px;">?</div>
+            <div class="header-title-wrap">
+              <div class="header-name">
+                <span id="headerPeerName">聯絡人</span>
+                <span class="e2ee-pill" id="headerEncBadge">🔒 AES-256-GCM</span>
+              </div>
+              <div class="header-sub" id="headerPeerStatus">等待連線...</div>
+            </div>
+          </div>
+
+          <div class="chat-header-actions">
+            <button class="icon-btn" id="verifyKeyBtn" title="比對雙方安全碼指紋">🔑 安全碼</button>
+            <select class="icon-btn" id="ttlSelect" title="設定閱後即焚計時器">
+              <option value="0">🔥 焚毀: 關閉</option>
+              <option value="10">🔥 10 秒後焚毀</option>
+              <option value="30">🔥 30 秒後焚毀</option>
+              <option value="60">🔥 1 分鐘後焚毀</option>
+              <option value="300">🔥 5 分鐘後焚毀</option>
+            </select>
+            <button class="icon-btn danger" id="clearChatBtn" title="清空此聊天室訊息">清空</button>
+          </div>
+        </header>
+
+        <div class="messages-wrap" id="messagesWrap"></div>
+
+        <div class="composer-wrap">
+          <div class="sticker-popover" id="stickerPopover">
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">無追蹤內建向量貼圖 (SVG)</div>
+            <div class="sticker-grid" id="stickerGrid"></div>
+          </div>
+
+          <div class="composer-toolbar">
+            <button class="icon-btn" id="stickerToggleBtn" title="傳送貼圖">😊 貼圖</button>
+            <button class="icon-btn" id="imageAttachBtn" title="傳送圖片 (自動清除 EXIF 隱私資訊)">🖼️ 加密圖片 (去EXIF)</button>
+            <input type="file" id="imageFileInput" accept="image/*" style="display:none;" />
+            <span style="margin-left:auto;font-size:11px;color:var(--text-muted);" id="ttlHintLabel">端對端加密中</span>
+          </div>
+
+          <div class="composer-main">
+            <textarea class="composer-input" id="msgInput" rows="1" placeholder="輸入加密訊息 (Enter 送出，Shift+Enter 換行)..."></textarea>
+            <button class="send-btn" id="sendMsgBtn">傳送</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Lock Screen Overlay -->
+  <div class="overlay" id="lockOverlay">
+    <div class="modal" style="text-align:center;">
+      <div style="font-size:34px;">🔒</div>
+      <h3>PrivateConnect 已鎖定</h3>
+      <p class="card-desc">畫面已隱藏以保護隱私。請輸入解鎖 PIN 碼（若未設定可直接解鎖）。</p>
+      <input type="password" class="search-input" id="unlockPinInput" placeholder="輸入 PIN 碼" style="text-align:center;" />
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary" id="unlockBtn" style="flex:1;">解鎖</button>
+        <button class="btn btn-danger" id="lockPanicBtn">緊急銷毀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safety Number Verification Modal -->
+  <div class="overlay" id="verifyModal">
+    <div class="modal">
+      <div class="card-title">
+        <span>🔑 端對端加密安全碼驗證</span>
+        <button class="icon-btn" id="closeVerifyModal">✕</button>
+      </div>
+      <p class="card-desc">請透過語音或見面核對以下 30 位數安全指紋。若雙方完全一致，代表連線絕對安全、無中間人竊聽。</p>
+      <div class="fingerprint-grid" id="safetyCodeDisplay">----</div>
+      <button class="btn btn-primary" id="closeVerifyModal2">確認完畢</button>
+    </div>
+  </div>
+
+  <!-- Create Encrypted Group Modal -->
+  <div class="overlay" id="groupModal">
+    <div class="modal">
+      <div class="card-title">
+        <span>👥 建立端對端加密群組</span>
+        <button class="icon-btn" id="closeGroupModal">✕</button>
+      </div>
+      <p class="card-desc">群組訊息會分別以每位成員的 AES-256-GCM 金鑰點對點加密發送，不經任何中央伺服器。</p>
+      <input type="text" class="search-input" id="groupNameInput" placeholder="輸入群組名稱（例如：秘密小組）" maxlength="24" />
+      <div style="font-size:12px;color:var(--text-secondary);font-weight:600;">選擇要加入的已連線成員：</div>
+      <div id="groupMemberList" style="max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+      <button class="btn btn-primary" id="confirmCreateGroupBtn">建立加密群組</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+       * 1. Crypto Engine (Web Crypto API: ECDH P-256 + AES-256-GCM)
+       * ========================================================= */
+      const CryptoEngine = {
+        async generateIdentity() {
+          const keyPair = await crypto.subtle.generateKey(
+            { name: "ECDH", namedCurve: "P-256" },
+            true,
+            ["deriveKey"]
+          );
+          const pubRaw = await crypto.subtle.exportKey("raw", keyPair.publicKey);
+          const pubB64 = bufToB64(pubRaw);
+          const fingerprint = await this.computeFingerprint(pubRaw);
+          return { keyPair, pubRaw, pubB64, fingerprint };
+        },
+
+        async importPeerPublicKey(pubB64) {
+          const raw = b64ToBuf(pubB64);
+          return crypto.subtle.importKey(
+            "raw",
+            raw,
+            { name: "ECDH", namedCurve: "P-256" },
+            true,
+            []
+          );
+        },
+
+        async deriveSharedAesKey(myPrivateKey, peerPublicKey) {
+          return crypto.subtle.deriveKey(
+            { name: "ECDH", public: peerPublicKey },
+            myPrivateKey,
+            { name: "AES-GCM", length: 256 },
+            false,
+            ["encrypt", "decrypt"]
+          );
+        },
+
+        async encryptJSON(aesKey, obj) {
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const encoded = new TextEncoder().encode(JSON.stringify(obj));
+          const cipher = await crypto.subtle.encrypt(
+            { name: "AES-GCM", iv },
+            aesKey,
+            encoded
+          );
+          return {
+            iv: bufToB64(iv),
+            ct: bufToB64(cipher)
+          };
+        },
+
+        async decryptJSON(aesKey, payload) {
+          const iv = b64ToBuf(payload.iv);
+          const ct = b64ToBuf(payload.ct);
+          const plain = await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv },
+            aesKey,
+            ct
+          );
+          return JSON.parse(new TextDecoder().decode(plain));
+        },
+
+        async computeFingerprint(bufA, bufB = null) {
+          let combined;
+          if (bufB) {
+            const a = new Uint8Array(bufA);
+            const b = new Uint8Array(bufB);
+            // Sort lexicographically so both peers get identical safety code
+            const first = compareBytes(a, b) <= 0 ? a : b;
+            const second = first === a ? b : a;
+            combined = new Uint8Array(first.length + second.length);
+            combined.set(first, 0);
+            combined.set(second, first.length);
+          } else {
+            combined = new Uint8Array(bufA);
+          }
+          const hash = await crypto.subtle.digest("SHA-256", combined);
+          const bytes = new Uint8Array(hash);
+          const digits = [];
+          for (let i = 0; i < 30; i += 5) {
+            const val = ((bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]) % 100000;
+            digits.push(String(val).padStart(5, "0"));
+          }
+          return digits.join(" ");
+        }
+      };
+
+      function compareBytes(a, b) {
+        const len = Math.min(a.length, b.length);
+        for (let i = 0; i < len; i++) {
+          if (a[i] !== b[i]) return a[i] - b[i];
+        }
+        return a.length - b.length;
+      }
+
+      function bufToB64(buf) {
+        const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      function b64ToBuf(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+
+      /* =========================================================
+       * 2. App State (RAM-First for Extreme Privacy)
+       * ========================================================= */
+      const state = {
+        tabId: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2),
+        nickname: "匿名用戶-" + Math.floor(1000 + Math.random() * 9000),
+        identity: null,
+        peers: new Map(), // peerId -> peer object
+        activePeerId: null,
+        settings: {
+          ramOnly: true,
+          dailyWipe: true,
+          hidePreview: false,
+          blurOnLeave: false,
+          antiCopy: false,
+          useStun: true,
+          pin: ""
+        },
+        pendingRtc: null, // { pc, dc, peerTempId }
+        bc: null
+      };
+
+      const STICKERS = [
+        { id: "ok", label: "OK", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#06C755"/><path d="M20 33l8 8 16-18" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+        { id: "lock", label: "安全", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><rect x="14" y="26" width="36" height="26" rx="6" fill="#3B82F6"/><path d="M22 26v-6a10 10 0 0 1 20 0v6" stroke="#93C5FD" stroke-width="5" fill="none"/><circle cx="32" cy="39" r="4" fill="#fff"/></svg>` },
+        { id: "fire", label: "閱後即焚", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><path d="M34 8c2 10-8 14-8 24 0 5 3 9 8 10-3-4-2-9 2-13 2 5 6 7 6 13a14 14 0 1 1-28 0c0-11 10-18 20-34z" fill="#F59E0B"/></svg>` },
+        { id: "heart", label: "讚", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><path d="M32 54S10 40 10 23a12 12 0 0 1 22-7 12 12 0 0 1 22 7c0 17-22 31-22 31z" fill="#EF4444"/></svg>` },
+        { id: "shh", label: "保密", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#8B5CF6"/><circle cx="24" cy="26" r="3" fill="#fff"/><circle cx="40" cy="26" r="3" fill="#fff"/><path d="M24 40h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>` },
+        { id: "hi", label: "嗨", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#10B981"/><text x="32" y="40" text-anchor="middle" fill="#fff" font-size="22" font-weight="bold">HI!</text></svg>` },
+        { id: "shield", label: "加密", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><path d="M32 8l20 8v16c0 13-9 22-20 26C21 54 12 45 12 32V16l20-8z" fill="#06C755"/><path d="M24 32l6 6 12-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>` },
+        { id: "ghost", label: "隱形", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><path d="M16 52V28a16 16 0 0 1 32 0v24l-6-5-6 5-4-5-4 5-6-5-6 5z" fill="#64748B"/><circle cx="26" cy="28" r="3" fill="#fff"/><circle cx="38" cy="28" r="3" fill="#fff"/></svg>` }
+      ];
+
+      /* =========================================================
+       * 3. DOM Helpers & UI Toast
+       * ========================================================= */
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+
+      function avatarColor(name) {
+        const colors = ["#06c755", "#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#14b8a6"];
+        let h = 0;
+        for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+        return colors[h % colors.length];
+      }
+
+      function formatTime(ts) {
+        const d = new Date(ts);
+        return d.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, (m) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+        }[m]));
+      }
+
+      function getLocalDayKey(ts = Date.now()) {
+        const d = new Date(ts);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+
+      /* =========================================================
+       * 4. Peer Management & Messaging Core
+       * ========================================================= */
+      function ensurePeer(peerId, data = {}) {
+        let peer = state.peers.get(peerId);
+        if (!peer) {
+          peer = {
+            id: peerId,
+            name: data.name || "加密聯絡人",
+            transport: data.transport || "bc", // 'bc' | 'webrtc' | 'bot' | 'group'
+            isGroup: Boolean(data.isGroup),
+            memberIds: data.memberIds || [],
+            pubB64: data.pubB64 || null,
+            aesKey: data.aesKey || null,
+            safetyCode: data.safetyCode || null,
+            online: Boolean(data.online),
+            ttlSeconds: 0,
+            unread: 0,
+            messages: [],
+            dc: data.dc || null,
+            pc: data.pc || null
+          };
+          state.peers.set(peerId, peer);
+        } else {
+          Object.assign(peer, data);
+        }
+        renderChatList();
+        return peer;
+      }
+
+      async function setupPeerCrypto(peer, peerPubB64) {
+        const peerPubKey = await CryptoEngine.importPeerPublicKey(peerPubB64);
+        const aesKey = await CryptoEngine.deriveSharedAesKey(state.identity.keyPair.privateKey, peerPubKey);
+        const peerPubRaw = b64ToBuf(peerPubB64);
+        const safetyCode = await CryptoEngine.computeFingerprint(state.identity.pubRaw, peerPubRaw);
+        peer.pubB64 = peerPubB64;
+        peer.aesKey = aesKey;
+        peer.safetyCode = safetyCode;
+        if (state.activePeerId === peer.id) renderActiveChatHeader();
+      }
+
+      async function sendMessageToPeer(peerId, contentObj) {
+        const peer = state.peers.get(peerId);
+        if (!peer) return;
+
+        const now = Date.now();
+        const msgId = crypto.randomUUID ? crypto.randomUUID() : String(now + Math.random());
+        const ttl = peer.ttlSeconds || 0;
+        const msg = {
+          id: msgId,
+          sender: "me",
+          senderName: state.nickname,
+          type: contentObj.type, // 'text' | 'sticker' | 'image'
+          text: contentObj.text || "",
+          stickerId: contentObj.stickerId || "",
+          imageData: contentObj.imageData || "",
+          ts: now,
+          dayKey: getLocalDayKey(now),
+          ttl,
+          expiresAt: ttl > 0 ? now + ttl * 1000 : null,
+          status: "已加密傳送"
+        };
+
+        peer.messages.push(msg);
+        renderChatList();
+        if (state.activePeerId === peerId) renderMessages();
+
+        if (peer.isGroup) {
+          let sentCount = 0;
+          for (const memberId of peer.memberIds) {
+            const member = state.peers.get(memberId);
+            if (!member) continue;
+            if (member.transport === "bot") {
+              sentCount++;
+              setTimeout(() => {
+                const replyNow = Date.now();
+                peer.messages.push({
+                  id: String(replyNow + Math.random()),
+                  sender: "peer",
+                  senderName: member.name,
+                  type: "text",
+                  text: `[群組測試] 已收到你的加密訊息！所有群組成員皆透過點對端加密接收。`,
+                  ts: replyNow,
+                  dayKey: getLocalDayKey(replyNow),
+                  ttl,
+                  expiresAt: ttl > 0 ? replyNow + ttl * 1000 : null
+                });
+                if (state.activePeerId === peer.id) renderMessages();
+                else peer.unread += 1;
+                renderChatList();
+              }, 500);
+              continue;
+            }
+            if (!member.aesKey) continue;
+            const encryptedPayload = await CryptoEngine.encryptJSON(member.aesKey, {
+              type: msg.type,
+              text: msg.text,
+              stickerId: msg.stickerId,
+              imageData: msg.imageData,
+              ts: msg.ts,
+              ttl: msg.ttl
+            });
+            const packet = {
+              kind: "group-msg",
+              groupId: peer.id,
+              groupName: peer.name,
+              memberIds: peer.memberIds,
+              fromId: state.tabId,
+              fromName: state.nickname,
+              payload: encryptedPayload
+            };
+            if (member.transport === "webrtc" && member.dc && member.dc.readyState === "open") {
+              member.dc.send(JSON.stringify(packet));
+              sentCount++;
+            } else if (member.transport === "bc" && state.bc) {
+              state.bc.postMessage({ ...packet, targetId: memberId });
+              sentCount++;
+            }
+          }
+          if (sentCount === 0 && peer.memberIds.length > 0) {
+            msg.status = "成員離線";
+            if (state.activePeerId === peerId) renderMessages();
+          }
+          return;
+        }
+
+        if (peer.transport === "bot") {
+          handleBotReply(peer, msg);
+          return;
+        }
+
+        if (!peer.aesKey) {
+          showToast("尚未完成金鑰交換，無法傳送");
+          return;
+        }
+
+        const encryptedPayload = await CryptoEngine.encryptJSON(peer.aesKey, {
+          type: msg.type,
+          text: msg.text,
+          stickerId: msg.stickerId,
+          imageData: msg.imageData,
+          ts: msg.ts,
+          ttl: msg.ttl
+        });
+
+        const packet = {
+          kind: "chat-msg",
+          fromId: state.tabId,
+          fromName: state.nickname,
+          payload: encryptedPayload
+        };
+
+        if (peer.transport === "webrtc" && peer.dc && peer.dc.readyState === "open") {
+          peer.dc.send(JSON.stringify(packet));
+        } else if (peer.transport === "bc" && state.bc) {
+          state.bc.postMessage({ ...packet, targetId: peerId });
+        } else {
+          msg.status = "離線未送達";
+          if (state.activePeerId === peerId) renderMessages();
+          showToast("對方目前離線或連線已中斷");
+        }
+      }
+
+      async function receiveEncryptedPacket(peerId, fromName, encryptedPayload, groupMeta = null) {
+        const senderPeer = state.peers.get(peerId);
+        if (!senderPeer || !senderPeer.aesKey) return;
+
+        try {
+          const plain = await CryptoEngine.decryptJSON(senderPeer.aesKey, encryptedPayload);
+          const ttl = Number(plain.ttl) || 0;
+          const ts = plain.ts || Date.now();
+          const msg = {
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            sender: "peer",
+            senderName: fromName || senderPeer.name,
+            type: plain.type,
+            text: plain.text || "",
+            stickerId: plain.stickerId || "",
+            imageData: plain.imageData || "",
+            ts,
+            dayKey: getLocalDayKey(ts),
+            ttl,
+            expiresAt: ttl > 0 ? Date.now() + ttl * 1000 : null,
+            status: ""
+          };
+          senderPeer.name = fromName || senderPeer.name;
+
+          let targetChat = senderPeer;
+          if (groupMeta && groupMeta.groupId) {
+            const members = Array.from(new Set([...(groupMeta.memberIds || []), peerId])).filter((id) => id !== state.tabId);
+            targetChat = ensurePeer(groupMeta.groupId, {
+              name: groupMeta.groupName || "加密群組",
+              isGroup: true,
+              transport: "group",
+              memberIds: members,
+              online: true
+            });
+          }
+
+          targetChat.messages.push(msg);
+
+          if (state.activePeerId === targetChat.id) {
+            renderMessages();
+          } else {
+            targetChat.unread += 1;
+          }
+          renderChatList();
+        } catch (err) {
+          console.error("Decryption failed:", err);
+          showToast("⚠️ 收到無法解密的訊息（金鑰不符）");
+        }
+      }
+
+      /* =========================================================
+       * 5. Same-Browser BroadcastChannel Transport (2-Tab Testing)
+       * ========================================================= */
+      function initBroadcastChannel() {
+        if (!("BroadcastChannel" in window)) return;
+        state.bc = new BroadcastChannel("privateconnect_e2ee_v1");
+        state.bc.onmessage = async (ev) => {
+          const d = ev.data;
+          if (!d || d.fromId === state.tabId) return;
+          if (d.targetId && d.targetId !== state.tabId) return;
+
+          if (d.kind === "hello") {
+            const peer = ensurePeer(d.fromId, {
+              name: d.fromName,
+              transport: "bc",
+              online: true
+            });
+            await setupPeerCrypto(peer, d.pubB64);
+            state.bc.postMessage({
+              kind: "hello-ack",
+              fromId: state.tabId,
+              targetId: d.fromId,
+              fromName: state.nickname,
+              pubB64: state.identity.pubB64
+            });
+            showToast(`已與「${peer.name}」建立雙開加密連線`);
+            selectPeer(peer.id);
+          } else if (d.kind === "hello-ack") {
+            const peer = ensurePeer(d.fromId, {
+              name: d.fromName,
+              transport: "bc",
+              online: true
+            });
+            await setupPeerCrypto(peer, d.pubB64);
+            showToast(`已連線「${peer.name}」(AES-256-GCM)`);
+            selectPeer(peer.id);
+          } else if (d.kind === "chat-msg") {
+            await receiveEncryptedPacket(d.fromId, d.fromName, d.payload);
+          } else if (d.kind === "group-msg") {
+            await receiveEncryptedPacket(d.fromId, d.fromName, d.payload, {
+              groupId: d.groupId,
+              groupName: d.groupName,
+              memberIds: d.memberIds
+            });
+          }
+        };
+      }
+
+      function discoverLocalTabs() {
+        if (!state.bc) {
+          showToast("此瀏覽器不支援 BroadcastChannel");
+          return;
+        }
+        state.bc.postMessage({
+          kind: "hello",
+          fromId: state.tabId,
+          fromName: state.nickname,
+          pubB64: state.identity.pubB64
+        });
+        showToast("已發送同機配對廣播，請確保另一分頁也已開啟本網頁");
+      }
+
+      /* =========================================================
+       * 6. Serverless WebRTC P2P + ECDH Handshake
+       * ========================================================= */
+      function createRtcPeerConnection() {
+        const iceServers = state.settings.useStun
+          ? [{ urls: "stun:stun.l.google.com:19302" }]
+          : [];
+        return new RTCPeerConnection({ iceServers });
+      }
+
+      function waitForIceComplete(pc) {
+        return new Promise((resolve) => {
+          if (pc.iceGatheringState === "complete") {
+            resolve();
+            return;
+          }
+          const timeout = setTimeout(resolve, 3500);
+          pc.addEventListener("icegatheringstatechange", () => {
+            if (pc.iceGatheringState === "complete") {
+              clearTimeout(timeout);
+              resolve();
+            }
+          });
+        });
+      }
+
+      function attachDataChannelHandlers(pc, dc, peerIdHint) {
+        let boundPeerId = peerIdHint;
+
+        dc.onopen = () => {
+          // Send our ECDH public key + nickname over the encrypted WebRTC DataChannel
+          dc.send(JSON.stringify({
+            kind: "key-exchange",
+            fromId: state.tabId,
+            fromName: state.nickname,
+            pubB64: state.identity.pubB64
+          }));
+        };
+
+        dc.onmessage = async (ev) => {
+          let pkt;
+          try {
+            pkt = JSON.parse(ev.data);
+          } catch {
+            return;
+          }
+          if (pkt.kind === "key-exchange") {
+            boundPeerId = pkt.fromId;
+            const peer = ensurePeer(boundPeerId, {
+              name: pkt.fromName,
+              transport: "webrtc",
+              online: true,
+              dc,
+              pc
+            });
+            await setupPeerCrypto(peer, pkt.pubB64);
+            showToast(`🔒 P2P 加密通道已建立：${peer.name}`);
+            selectPeer(peer.id);
+            switchTab("chats");
+          } else if (pkt.kind === "chat-msg") {
+            await receiveEncryptedPacket(boundPeerId || pkt.fromId, pkt.fromName, pkt.payload);
+          } else if (pkt.kind === "group-msg") {
+            await receiveEncryptedPacket(boundPeerId || pkt.fromId, pkt.fromName, pkt.payload, {
+              groupId: pkt.groupId,
+              groupName: pkt.groupName,
+              memberIds: pkt.memberIds
+            });
+          }
+        };
+
+        dc.onclose = () => {
+          if (boundPeerId && state.peers.has(boundPeerId)) {
+            state.peers.get(boundPeerId).online = false;
+            renderChatList();
+            if (state.activePeerId === boundPeerId) renderActiveChatHeader();
+          }
+        };
+      }
+
+      async function createP2POffer() {
+        try {
+          const pc = createRtcPeerConnection();
+          const dc = pc.createDataChannel("privateconnect", { ordered: true });
+          const tempId = "rtc-" + Date.now();
+          attachDataChannelHandlers(pc, dc, tempId);
+
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          showToast("正在收集網路節點資訊...");
+          await waitForIceComplete(pc);
+
+          const token = btoa(unescape(encodeURIComponent(JSON.stringify({
+            sdp: pc.localDescription,
+            name: state.nickname
+          }))));
+          $("offerOutBox").value = token;
+          state.pendingRtc = { pc, dc, tempId };
+          showToast("邀請碼已產生！請複製傳給對方");
+        } catch (err) {
+          console.error(err);
+          showToast("建立 P2P 邀請失敗：" + err.message);
+        }
+      }
+
+      async function acceptP2POffer() {
+        const raw = $("remoteOfferInBox").value.trim();
+        if (!raw) return showToast("請先貼上對方的邀請碼");
+        try {
+          const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+          const pc = createRtcPeerConnection();
+          const tempId = "rtc-" + Date.now();
+
+          pc.ondatachannel = (ev) => {
+            attachDataChannelHandlers(pc, ev.channel, tempId);
+          };
+
+          await pc.setRemoteDescription(new RTCSessionDescription(parsed.sdp));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          showToast("正在產生加密回覆碼...");
+          await waitForIceComplete(pc);
+
+          const token = btoa(unescape(encodeURIComponent(JSON.stringify({
+            sdp: pc.localDescription,
+            name: state.nickname
+          }))));
+          $("answerOutBox").value = token;
+          showToast("回覆碼已產生！請傳回給發起方");
+        } catch (err) {
+          console.error(err);
+          showToast("邀請碼格式無效");
+        }
+      }
+
+      async function finalizeP2PAnswer() {
+        if (!state.pendingRtc) return showToast("請先執行步驟 1 產生邀請碼");
+        const raw = $("remoteAnswerInBox").value.trim();
+        if (!raw) return showToast("請貼上對方的回覆碼");
+        try {
+          const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+          await state.pendingRtc.pc.setRemoteDescription(new RTCSessionDescription(parsed.sdp));
+          showToast("正在完成 P2P 握手與金鑰交換...");
+        } catch (err) {
+          console.error(err);
+          showToast("回覆碼無效或連線失敗");
+        }
+      }
+
+      /* =========================================================
+       * 7. Local Demo Bot (Instant Offline Experience)
+       * ========================================================= */
+      function startDemoBot() {
+        const botId = "demo-privacy-bot";
+        const peer = ensurePeer(botId, {
+          name: "隱私測試助手 (本地模擬)",
+          transport: "bot",
+          online: true,
+          safetyCode: "10293 48572 91827 36455 82910 37465"
+        });
+        if (peer.messages.length === 0) {
+          peer.messages.push({
+            id: "welcome-1",
+            sender: "peer",
+            type: "text",
+            text: "哈囉！這是本地端隱私測試聊天室。\n\n你可以試試：\n1. 上方開啟「🔥 閱後即焚」計時器\n2. 傳送圖片（會自動清除 EXIF 拍照地點與裝置資訊）\n3. 按 Esc 立即鎖定畫面\n\n若要與真人加密通訊，請點左側「新增連線」使用雙開測試或 P2P 邀請碼！",
+            ts: Date.now(),
+            ttl: 0,
+            expiresAt: null
+          });
+        }
+        selectPeer(botId);
+        switchTab("chats");
+      }
+
+      function handleBotReply(peer, userMsg) {
+        setTimeout(() => {
+          let reply = "已收到你的測試訊息！";
+          if (userMsg.type === "image") {
+            reply = "✅ 已收到圖片！發送前已透過 Canvas 重新編碼，所有 EXIF 定位與相機資訊均已清除。";
+          } else if (userMsg.type === "sticker") {
+            reply = "很可愛的向量貼圖！完全離線繪製，不會向外部伺服器請求任何圖片。";
+          } else if (userMsg.ttl > 0) {
+            reply = `🔥 此對話目前設定為 ${userMsg.ttl} 秒閱後即焚，時間一到雙方畫面上的訊息都會自動銷毀。`;
+          } else {
+            reply = `收到：「${userMsg.text.slice(0, 40)}」\n在真實 P2P 模式中，此訊息會由 AES-256-GCM 加密後直傳給對方，不經過任何伺服器。`;
+          }
+          const ttl = peer.ttlSeconds || 0;
+          const replyNow = Date.now();
+          peer.messages.push({
+            id: String(replyNow + Math.random()),
+            sender: "peer",
+            type: "text",
+            text: reply,
+            ts: replyNow,
+            dayKey: getLocalDayKey(replyNow),
+            ttl,
+            expiresAt: ttl > 0 ? replyNow + ttl * 1000 : null
+          });
+          if (state.activePeerId === peer.id) renderMessages();
+          else peer.unread += 1;
+          renderChatList();
+        }, 450);
+      }
+
+      /* =========================================================
+       * 8. Image EXIF Stripper (Canvas Re-encode)
+       * ========================================================= */
+      function stripExifAndSend(file) {
+        if (!file || !state.activePeerId) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 960;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            // Export as clean JPEG without EXIF/GPS/Camera metadata
+            const cleanDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+            sendMessageToPeer(state.activePeerId, {
+              type: "image",
+              imageData: cleanDataUrl
+            });
+            showToast("🛡️ 已清除 EXIF 資訊並加密傳送圖片");
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      /* =========================================================
+       * 9. Rendering Functions
+       * ========================================================= */
+      function renderChatList() {
+        const listEl = $("chatList");
+        const query = $("chatSearchInput").value.trim().toLowerCase();
+        listEl.innerHTML = "";
+
+        let totalUnread = 0;
+        const peers = Array.from(state.peers.values());
+
+        if (peers.length === 0) {
+          listEl.innerHTML = `
+            <div style="padding:26px 14px;text-align:center;color:var(--text-muted);font-size:13px;display:flex;flex-direction:column;gap:10px;align-items:center;">
+              <div>尚無加密對話</div>
+              <button class="btn btn-primary" id="listQuickDemoBtn" style="width:100%;">體驗本地加密模擬對話</button>
+              <button class="btn" id="listQuickGroupBtn" style="width:100%;">＋ 建立加密群組</button>
+              <button class="btn" id="listQuickConnectBtn" style="width:100%;">建立 P2P / 雙開連線</button>
+            </div>`;
+          const dBtn = $("listQuickDemoBtn");
+          const gBtn = $("listQuickGroupBtn");
+          const cBtn = $("listQuickConnectBtn");
+          if (dBtn) dBtn.onclick = startDemoBot;
+          if (gBtn) gBtn.onclick = openGroupModal;
+          if (cBtn) cBtn.onclick = () => switchTab("connect");
+        }
+
+        peers.forEach((p) => {
+          totalUnread += p.unread;
+          if (query && !p.name.toLowerCase().includes(query)) return;
+
+          const last = p.messages[p.messages.length - 1];
+          let preview = "已建立端對端加密通道";
+          if (state.settings.hidePreview && last) {
+            preview = "🔒 [已隱藏訊息預覽]";
+          } else if (last) {
+            if (last.type === "image") preview = "[加密圖片]";
+            else if (last.type === "sticker") preview = "[貼圖]";
+            else preview = last.text;
+          }
+
+          const item = document.createElement("div");
+          item.className = "chat-item" + (state.activePeerId === p.id ? " active" : "");
+          item.innerHTML = `
+            <div class="chat-avatar" style="background:${avatarColor(p.name)};">
+              ${escapeHtml(p.name.charAt(0).toUpperCase())}
+              <span class="online-ring ${p.online ? "online" : ""}"></span>
+            </div>
+            <div class="chat-meta">
+              <div class="chat-row-top">
+                <div class="chat-name">${escapeHtml(p.name)}</div>
+                <div class="chat-time">${last ? formatTime(last.ts) : ""}</div>
+              </div>
+              <div class="chat-row-bottom">
+                <div class="chat-preview">${escapeHtml(preview)}</div>
+                ${p.unread > 0 ? `<span class="unread-badge">${p.unread}</span>` : ""}
+              </div>
+            </div>
+          `;
+          item.onclick = () => selectPeer(p.id);
+          listEl.appendChild(item);
+        });
+
+        const badge = $("totalUnreadBadge");
+        if (totalUnread > 0) {
+          badge.style.display = "flex";
+          badge.textContent = totalUnread > 99 ? "99+" : String(totalUnread);
+        } else {
+          badge.style.display = "none";
+        }
+      }
+
+      function selectPeer(peerId) {
+        const peer = state.peers.get(peerId);
+        if (!peer) return;
+        state.activePeerId = peerId;
+        peer.unread = 0;
+
+        $("emptyChatState").style.display = "none";
+        $("activeChatView").style.display = "flex";
+        $("app").classList.add("mobile-chat-open");
+
+        renderActiveChatHeader();
+        renderMessages();
+        renderChatList();
+      }
+
+      function renderActiveChatHeader() {
+        const peer = state.peers.get(state.activePeerId);
+        if (!peer) return;
+        $("headerAvatar").textContent = peer.name.charAt(0).toUpperCase();
+        $("headerAvatar").style.background = avatarColor(peer.name);
+        $("headerPeerName").textContent = peer.name;
+
+        const transportLabel = peer.isGroup
+          ? `加密群組 (${peer.memberIds.length + 1} 人)`
+          : peer.transport === "webrtc"
+            ? "P2P 無伺服器直連"
+            : peer.transport === "bc"
+              ? "同機分頁加密"
+              : "本地測試模式";
+        $("headerPeerStatus").textContent = `${peer.online ? "🟢 線上" : "⚪ 離線"} · ${transportLabel}`;
+        $("ttlSelect").value = String(peer.ttlSeconds || 0);
+        updateTtlHint();
+      }
+
+      function updateTtlHint() {
+        const peer = state.peers.get(state.activePeerId);
+        if (!peer) return;
+        const dailyNote = state.settings.dailyWipe ? " · 🌙 當日 00:00 歸零" : "";
+        $("ttlHintLabel").textContent = peer.ttlSeconds > 0
+          ? `🔥 閱後即焚：${peer.ttlSeconds} 秒後自動銷毀${dailyNote}`
+          : `🔒 端對端加密中 (AES-256-GCM)${dailyNote}`;
+      }
+
+      function renderMessages() {
+        const peer = state.peers.get(state.activePeerId);
+        if (!peer) return;
+        const wrap = $("messagesWrap");
+        wrap.innerHTML = `
+          <div class="system-banner">
+            🔒 此對話受 <strong>ECDH P-256 + AES-256-GCM</strong> 端對端加密保護，訊息不經過任何伺服器資料庫。
+          </div>
+        `;
+
+        const now = Date.now();
+        peer.messages.forEach((m) => {
+          const row = document.createElement("div");
+          row.className = "msg-row " + (m.sender === "me" ? "me" : "peer");
+
+          let bodyHtml = "";
+          let extraBubbleClass = "";
+          if (m.type === "sticker") {
+            const st = STICKERS.find((s) => s.id === m.stickerId) || STICKERS[0];
+            bodyHtml = st.svg;
+            extraBubbleClass = " sticker-bubble";
+          } else if (m.type === "image") {
+            bodyHtml = `<img class="msg-image" src="${m.imageData}" alt="加密圖片" />`;
+          } else {
+            bodyHtml = escapeHtml(m.text);
+          }
+
+          let ttlHtml = "";
+          if (m.expiresAt) {
+            const rem = Math.max(0, Math.ceil((m.expiresAt - now) / 1000));
+            ttlHtml = `<span class="ttl-chip" data-expires="${m.expiresAt}">🔥 ${rem}s</span>`;
+          }
+
+          const senderLabel = (peer.isGroup && m.sender === "peer" && m.senderName)
+            ? `<div style="font-size:11px;color:var(--text-secondary);margin-left:4px;">${escapeHtml(m.senderName)}</div>`
+            : "";
+
+          row.innerHTML = `
+            ${m.sender === "peer" ? `<div class="msg-avatar" style="background:${avatarColor(m.senderName || peer.name)}">${escapeHtml((m.senderName || peer.name).charAt(0).toUpperCase())}</div>` : ""}
+            <div class="msg-bubble-col">
+              ${senderLabel}
+              <div class="msg-bubble${extraBubbleClass}">${bodyHtml}</div>
+            </div>
+            <div class="msg-meta">
+              ${ttlHtml}
+              ${m.sender === "me" && m.status ? `<span>${escapeHtml(m.status)}</span>` : ""}
+              <span>${formatTime(m.ts)}</span>
+            </div>
+          `;
+          wrap.appendChild(row);
+        });
+
+        wrap.scrollTop = wrap.scrollHeight;
+      }
+
+      /* =========================================================
+       * 10. Disappearing Messages Ticker & Privacy Controls
+       * ========================================================= */
+      setInterval(() => {
+        const now = Date.now();
+        const todayKey = getLocalDayKey(now);
+        let changed = false;
+        state.peers.forEach((peer) => {
+          const before = peer.messages.length;
+          peer.messages = peer.messages.filter((m) => {
+            if (m.expiresAt && m.expiresAt <= now) return false;
+            if (state.settings.dailyWipe && m.dayKey && m.dayKey !== todayKey) return false;
+            return true;
+          });
+          if (peer.messages.length !== before) changed = true;
+        });
+
+        if (changed) {
+          renderChatList();
+          if (state.activePeerId) renderMessages();
+        } else {
+          // Update live countdown chips without re-rendering whole list
+          document.querySelectorAll(".ttl-chip[data-expires]").forEach((el) => {
+            const exp = Number(el.getAttribute("data-expires"));
+            const rem = Math.max(0, Math.ceil((exp - now) / 1000));
+            el.textContent = `🔥 ${rem}s`;
+          });
+        }
+      }, 1000);
+
+      function openGroupModal() {
+        const list = $("groupMemberList");
+        list.innerHTML = "";
+        const candidates = Array.from(state.peers.values()).filter((p) => !p.isGroup);
+        if (candidates.length === 0) {
+          list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:6px 0;">目前尚無已連線好友，建立後將自動加入「隱私測試助手」以便立即體驗群組。</div>`;
+        } else {
+          candidates.forEach((p) => {
+            const row = document.createElement("label");
+            row.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-surface);border-radius:8px;cursor:pointer;font-size:13px;";
+            row.innerHTML = `<input type="checkbox" value="${escapeHtml(p.id)}" checked /> <span>${escapeHtml(p.name)}</span>`;
+            list.appendChild(row);
+          });
+        }
+        $("groupNameInput").value = "";
+        $("groupModal").classList.add("open");
+      }
+
+      function createEncryptedGroup() {
+        const name = $("groupNameInput").value.trim() || "加密秘密群組";
+        let selectedIds = Array.from($("groupMemberList").querySelectorAll("input:checked")).map((el) => el.value);
+        if (selectedIds.length === 0) {
+          if (!state.peers.has("demo-privacy-bot")) {
+            ensurePeer("demo-privacy-bot", {
+              name: "隱私測試助手 (本地模擬)",
+              transport: "bot",
+              online: true,
+              safetyCode: "10293 48572 91827 36455 82910 37465"
+            });
+          }
+          selectedIds = ["demo-privacy-bot"];
+        }
+        const groupId = "grp-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now());
+        ensurePeer(groupId, {
+          name,
+          isGroup: true,
+          transport: "group",
+          memberIds: selectedIds,
+          online: true,
+          safetyCode: "群組採成員各自 ECDH + AES-256-GCM 獨立加密"
+        });
+        $("groupModal").classList.remove("open");
+        selectPeer(groupId);
+        switchTab("chats");
+        showToast(`👥 已建立加密群組「${name}」`);
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll(".tab-view").forEach((el) => (el.style.display = "none"));
+        const target = $("tab-" + tabName);
+        if (target) target.style.display = "flex";
+
+        document.querySelectorAll(".rail-btn[data-tab]").forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
+        });
+      }
+
+      function lockScreen() {
+        document.body.classList.add("privacy-blurred");
+        $("unlockPinInput").value = "";
+        $("lockOverlay").classList.add("open");
+        $("unlockPinInput").focus();
+      }
+
+      function unlockScreen() {
+        const entered = $("unlockPinInput").value;
+        if (state.settings.pin && entered !== state.settings.pin) {
+          showToast("❌ PIN 碼錯誤");
+          $("unlockPinInput").value = "";
+          return;
+        }
+        document.body.classList.remove("privacy-blurred");
+        $("lockOverlay").classList.remove("open");
+      }
+
+      function panicWipe() {
+        if (!confirm("確定要執行「緊急銷毀」？\n所有對話紀錄、金鑰與連線將立即永久清除！")) return;
+        state.peers.forEach((p) => {
+          if (p.dc) try { p.dc.close(); } catch {}
+          if (p.pc) try { p.pc.close(); } catch {}
+        });
+        state.peers.clear();
+        state.activePeerId = null;
+        try { localStorage.clear(); sessionStorage.clear(); } catch {}
+        location.reload();
+      }
+
+      /* =========================================================
+       * 11. Event Bindings & Initialization
+       * ========================================================= */
+      function bindEvents() {
+        document.querySelectorAll(".rail-btn[data-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+        });
+
+        $("quickAddBtn").onclick = () => switchTab("connect");
+        $("newGroupBtn").onclick = openGroupModal;
+        $("closeGroupModal").onclick = () => $("groupModal").classList.remove("open");
+        $("confirmCreateGroupBtn").onclick = createEncryptedGroup;
+        $("emptyGoConnectBtn").onclick = () => switchTab("connect");
+        $("emptyDemoBotBtn").onclick = startDemoBot;
+        $("myAvatarBtn").onclick = () => switchTab("privacy");
+
+        $("mobileBackBtn").onclick = () => {
+          $("app").classList.remove("mobile-chat-open");
+        };
+
+        $("chatSearchInput").addEventListener("input", renderChatList);
+
+        // Send message
+        const triggerSend = () => {
+          const text = $("msgInput").value.trim();
+          if (!text || !state.activePeerId) return;
+          $("msgInput").value = "";
+          $("msgInput").style.height = "auto";
+          sendMessageToPeer(state.activePeerId, { type: "text", text });
+        };
+
+        $("sendMsgBtn").onclick = triggerSend;
+        $("msgInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            triggerSend();
+          }
+        });
+        $("msgInput").addEventListener("input", function () {
+          this.style.height = "auto";
+          this.style.height = Math.min(this.scrollHeight, 120) + "px";
+        });
+
+        // Stickers
+        const grid = $("stickerGrid");
+        STICKERS.forEach((st) => {
+          const btn = document.createElement("button");
+          btn.className = "sticker-item";
+          btn.title = st.label;
+          btn.innerHTML = st.svg;
+          btn.onclick = () => {
+            if (!state.activePeerId) return;
+            sendMessageToPeer(state.activePeerId, { type: "sticker", stickerId: st.id });
+            $("stickerPopover").classList.remove("open");
+          };
+          grid.appendChild(btn);
+        });
+
+        $("stickerToggleBtn").onclick = (e) => {
+          e.stopPropagation();
+          $("stickerPopover").classList.toggle("open");
+        };
+        document.addEventListener("click", (e) => {
+          if (!$("stickerPopover").contains(e.target) && e.target !== $("stickerToggleBtn")) {
+            $("stickerPopover").classList.remove("open");
+          }
+        });
+
+        // Image upload with EXIF strip
+        $("imageAttachBtn").onclick = () => $("imageFileInput").click();
+        $("imageFileInput").onchange = (e) => {
+          const file = e.target.files[0];
+          if (file) stripExifAndSend(file);
+          e.target.value = "";
+        };
+
+        // TTL selector
+        $("ttlSelect").onchange = (e) => {
+          const peer = state.peers.get(state.activePeerId);
+          if (!peer) return;
+          peer.ttlSeconds = Number(e.target.value);
+          updateTtlHint();
+          showToast(peer.ttlSeconds > 0 ? `已開啟 ${peer.ttlSeconds} 秒閱後即焚` : "已關閉閱後即焚");
+        };
+
+        // Clear chat
+        $("clearChatBtn").onclick = () => {
+          const peer = state.peers.get(state.activePeerId);
+          if (!peer) return;
+          peer.messages = [];
+          renderMessages();
+          renderChatList();
+          showToast("已清空對話紀錄");
+        };
+
+        // Safety code modal
+        $("verifyKeyBtn").onclick = () => {
+          const peer = state.peers.get(state.activePeerId);
+          if (!peer) return;
+          $("safetyCodeDisplay").textContent = peer.safetyCode || "尚未完成金鑰交換";
+          $("verifyModal").classList.add("open");
+        };
+        $("closeVerifyModal").onclick = () => $("verifyModal").classList.remove("open");
+        $("closeVerifyModal2").onclick = () => $("verifyModal").classList.remove("open");
+
+        // Connect tab actions
+        $("discoverLocalTabsBtn").onclick = discoverLocalTabs;
+        $("createOfferBtn").onclick = createP2POffer;
+        $("acceptOfferBtn").onclick = acceptP2POffer;
+        $("finalizeAnswerBtn").onclick = finalizeP2PAnswer;
+        $("copyOfferBtn").onclick = () => {
+          if (!$("offerOutBox").value) return;
+          navigator.clipboard.writeText($("offerOutBox").value);
+          showToast("已複製邀請碼");
+        };
+        $("copyAnswerBtn").onclick = () => {
+          if (!$("answerOutBox").value) return;
+          navigator.clipboard.writeText($("answerOutBox").value);
+          showToast("已複製回覆碼");
+        };
+
+        // Privacy settings
+        $("nicknameInput").value = state.nickname;
+        $("nicknameInput").onchange = (e) => {
+          const val = e.target.value.trim();
+          if (val) {
+            state.nickname = val;
+            $("myAvatarText").textContent = val.charAt(0).toUpperCase();
+            showToast("匿名暱稱已更新");
+          }
+        };
+
+        $("rotateKeysBtn").onclick = async () => {
+          state.identity = await CryptoEngine.generateIdentity();
+          $("myFingerprintText").textContent = state.identity.fingerprint;
+          showToast("🔑 已重新生成全新 ECDH 金鑰身分");
+        };
+
+        $("optRamOnly").onchange = (e) => {
+          state.settings.ramOnly = e.target.checked;
+          showToast(e.target.checked ? "純記憶體模式已開啟" : "已關閉純記憶體模式");
+        };
+        $("optDailyWipe").onchange = (e) => {
+          state.settings.dailyWipe = e.target.checked;
+          updateTtlHint();
+          showToast(e.target.checked ? "🌙 已開啟當日 00:00 自動消除" : "已關閉每日午夜清除");
+        };
+        $("optHidePreview").onchange = (e) => {
+          state.settings.hidePreview = e.target.checked;
+          renderChatList();
+        };
+        $("optBlurOnLeave").onchange = (e) => {
+          state.settings.blurOnLeave = e.target.checked;
+        };
+        $("optAntiCopy").onchange = (e) => {
+          state.settings.antiCopy = e.target.checked;
+          document.body.classList.toggle("privacy-no-select", e.target.checked);
+        };
+        $("optUseStun").onchange = (e) => {
+          state.settings.useStun = e.target.checked;
+        };
+
+        $("savePinBtn").onclick = () => {
+          state.settings.pin = $("pinInput").value;
+          showToast(state.settings.pin ? "🔒 已設定鎖定 PIN 碼" : "已清除 PIN 碼");
+        };
+
+        // Theme toggle
+        $("themeToggleBtn").onclick = () => {
+          const isLight = document.documentElement.getAttribute("data-theme") === "light";
+          document.documentElement.setAttribute("data-theme", isLight ? "dark" : "light");
+        };
+
+        // Lock & Panic
+        $("lockNowBtn").onclick = lockScreen;
+        $("unlockBtn").onclick = unlockScreen;
+        $("unlockPinInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") unlockScreen();
+        });
+        $("panicWipeBtn").onclick = panicWipe;
+        $("panicWipeBtn2").onclick = panicWipe;
+        $("lockPanicBtn").onclick = panicWipe;
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") lockScreen();
+        });
+
+        window.addEventListener("blur", () => {
+          if (state.settings.blurOnLeave) document.body.classList.add("privacy-blurred");
+        });
+        window.addEventListener("focus", () => {
+          if (!$("lockOverlay").classList.contains("open")) {
+            document.body.classList.remove("privacy-blurred");
+          }
+        });
+
+        document.addEventListener("contextmenu", (e) => {
+          if (state.settings.antiCopy) e.preventDefault();
+        });
+      }
+
+      async function boot() {
+        if (!window.crypto || !window.crypto.subtle) {
+          alert("您的瀏覽器環境不支援 Web Crypto API（請使用 HTTPS、localhost 或現代瀏覽器開啟）。");
+          return;
+        }
+        state.identity = await CryptoEngine.generateIdentity();
+        $("myFingerprintText").textContent = state.identity.fingerprint;
+        $("myAvatarText").textContent = state.nickname.charAt(0).toUpperCase();
+
+        initBroadcastChannel();
+        bindEvents();
+        renderChatList();
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
