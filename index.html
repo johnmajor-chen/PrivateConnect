@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#11151c" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; connect-src 'self' wss: https:;" />
   <title>PrivateConnect — 極致隱私通訊</title>
   <style>
     :root {
@@ -1030,6 +1030,24 @@
           <div class="side-title">建立極致隱私連線</div>
         </div>
         <div class="panel-scroll">
+          <div class="card" style="border-color:rgba(6,199,85,0.45);">
+            <div class="card-title">
+              <span>🔗 加好友一次・自動重連 (推薦)</span>
+              <span class="e2ee-pill" id="relayStatusBadge">連線中...</span>
+            </div>
+            <p class="card-desc">透過「零知識盲轉中繼」自動牽線。雙方只需互加一次，之後每次打開網頁或手機 App 就會自動上線重連；中繼僅傳遞 AES-256-GCM 密文，看不到任何對話。</p>
+            <label style="font-size:12px;color:var(--text-secondary);">我的永久好友連結（傳給朋友點開即可加好友）：</label>
+            <textarea class="code-box" id="myFriendLinkBox" readonly style="min-height:58px;"></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="copyFriendLinkBtn" style="flex:1;">複製好友連結</button>
+              <button class="btn" id="copyFriendCodeBtn">只複製代碼</button>
+            </div>
+            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0;">
+            <label style="font-size:12px;color:var(--text-secondary);">貼上對方的好友連結或代碼：</label>
+            <textarea class="code-box" id="addFriendInput" placeholder="貼上好友連結 (?add=...) 或好友代碼..." style="min-height:56px;"></textarea>
+            <button class="btn btn-primary" id="addFriendBtn">加入好友並自動加密連線</button>
+          </div>
+
           <div class="card">
             <div class="card-title">
               <span>⚡ 同瀏覽器雙開即時測試</span>
@@ -1086,8 +1104,18 @@
             <div class="card-title">🛡️ 防窺與痕跡控制</div>
             <div class="toggle-row">
               <div>
-                <div style="font-weight:600;font-size:13px;">純記憶體模式 (不留痕跡)</div>
-                <div class="card-desc">關閉分頁即自動銷毀所有對話與金鑰</div>
+                <div style="font-weight:600;font-size:13px;">記憶我的身分與好友 (自動重連)</div>
+                <div class="card-desc">僅保存金鑰與好友名單，不保存任何聊天訊息</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="optSaveVault" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight:600;font-size:13px;">純記憶體對話 (不留訊息紀錄)</div>
+                <div class="card-desc">關閉分頁即自動銷毀所有對話內容</div>
               </div>
               <label class="switch">
                 <input type="checkbox" id="optRamOnly" checked />
@@ -1398,6 +1426,7 @@
         peers: new Map(), // peerId -> peer object
         activePeerId: null,
         settings: {
+          saveVault: true,
           ramOnly: true,
           dailyWipe: true,
           hidePreview: false,
@@ -1409,6 +1438,81 @@
         pendingRtc: null, // { pc, dc, peerTempId }
         bc: null
       };
+
+      const VAULT_KEY = "pc_vault_v1";
+
+      async function saveVault() {
+        if (!state.settings.saveVault || !state.identity) return;
+        try {
+          const privJwk = await crypto.subtle.exportKey("jwk", state.identity.keyPair.privateKey);
+          const pubJwk = await crypto.subtle.exportKey("jwk", state.identity.keyPair.publicKey);
+          const friends = [];
+          state.peers.forEach((p) => {
+            if (p.transport === "bot") return;
+            friends.push({
+              id: p.id,
+              name: p.name,
+              pubB64: p.pubB64 || null,
+              isGroup: Boolean(p.isGroup),
+              memberIds: p.memberIds || [],
+              ttlSeconds: p.ttlSeconds || 0,
+              transport: p.isGroup ? "group" : "relay"
+            });
+          });
+          localStorage.setItem(VAULT_KEY, JSON.stringify({
+            tabId: state.tabId,
+            nickname: state.nickname,
+            privJwk,
+            pubJwk,
+            pubB64: state.identity.pubB64,
+            settings: state.settings,
+            friends
+          }));
+        } catch (err) {
+          console.warn("Vault save failed:", err);
+        }
+      }
+
+      async function loadVault() {
+        try {
+          const raw = localStorage.getItem(VAULT_KEY);
+          if (!raw) return false;
+          const v = JSON.parse(raw);
+          if (!v.privJwk || !v.pubJwk) return false;
+          const privateKey = await crypto.subtle.importKey(
+            "jwk", v.privJwk, { name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]
+          );
+          const publicKey = await crypto.subtle.importKey(
+            "jwk", v.pubJwk, { name: "ECDH", namedCurve: "P-256" }, true, []
+          );
+          const pubRaw = await crypto.subtle.exportKey("raw", publicKey);
+          const pubB64 = bufToB64(pubRaw);
+          const fingerprint = await CryptoEngine.computeFingerprint(pubRaw);
+
+          state.tabId = v.tabId || state.tabId;
+          state.nickname = v.nickname || state.nickname;
+          state.identity = { keyPair: { privateKey, publicKey }, pubRaw, pubB64, fingerprint };
+          if (v.settings) Object.assign(state.settings, v.settings);
+
+          if (Array.isArray(v.friends)) {
+            for (const f of v.friends) {
+              const peer = ensurePeer(f.id, {
+                name: f.name,
+                transport: f.isGroup ? "group" : "relay",
+                isGroup: Boolean(f.isGroup),
+                memberIds: f.memberIds || [],
+                ttlSeconds: f.ttlSeconds || 0,
+                online: false
+              });
+              if (f.pubB64) await setupPeerCrypto(peer, f.pubB64);
+            }
+          }
+          return true;
+        } catch (err) {
+          console.warn("Vault load failed:", err);
+          return false;
+        }
+      }
 
       const STICKERS = [
         { id: "ok", label: "OK", svg: `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#06C755"/><path d="M20 33l8 8 16-18" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
@@ -1574,6 +1678,21 @@
             } else if (member.transport === "bc" && state.bc) {
               state.bc.postMessage({ ...packet, targetId: memberId });
               sentCount++;
+            } else if (BlindRelay.connected) {
+              await BlindRelay.sendEncryptedEnvelope(member, "group-msg", {
+                groupId: peer.id,
+                groupName: peer.name,
+                memberIds: peer.memberIds,
+                inner: {
+                  type: msg.type,
+                  text: msg.text,
+                  stickerId: msg.stickerId,
+                  imageData: msg.imageData,
+                  ts: msg.ts,
+                  ttl: msg.ttl
+                }
+              });
+              sentCount++;
             }
           }
           if (sentCount === 0 && peer.memberIds.length > 0) {
@@ -1593,30 +1712,28 @@
           return;
         }
 
-        const encryptedPayload = await CryptoEngine.encryptJSON(peer.aesKey, {
-          type: msg.type,
-          text: msg.text,
-          stickerId: msg.stickerId,
-          imageData: msg.imageData,
-          ts: msg.ts,
-          ttl: msg.ttl
-        });
-
-        const packet = {
-          kind: "chat-msg",
-          fromId: state.tabId,
-          fromName: state.nickname,
-          payload: encryptedPayload
-        };
-
         if (peer.transport === "webrtc" && peer.dc && peer.dc.readyState === "open") {
-          peer.dc.send(JSON.stringify(packet));
+          const encryptedPayload = await CryptoEngine.encryptJSON(peer.aesKey, {
+            type: msg.type, text: msg.text, stickerId: msg.stickerId, imageData: msg.imageData, ts: msg.ts, ttl: msg.ttl
+          });
+          peer.dc.send(JSON.stringify({
+            kind: "chat-msg", fromId: state.tabId, fromName: state.nickname, payload: encryptedPayload
+          }));
         } else if (peer.transport === "bc" && state.bc) {
-          state.bc.postMessage({ ...packet, targetId: peerId });
+          const encryptedPayload = await CryptoEngine.encryptJSON(peer.aesKey, {
+            type: msg.type, text: msg.text, stickerId: msg.stickerId, imageData: msg.imageData, ts: msg.ts, ttl: msg.ttl
+          });
+          state.bc.postMessage({
+            kind: "chat-msg", fromId: state.tabId, fromName: state.nickname, payload: encryptedPayload, targetId: peerId
+          });
+        } else if (BlindRelay.connected) {
+          await BlindRelay.sendEncryptedEnvelope(peer, "chat-msg", {
+            type: msg.type, text: msg.text, stickerId: msg.stickerId, imageData: msg.imageData, ts: msg.ts, ttl: msg.ttl
+          });
         } else {
           msg.status = "離線未送達";
           if (state.activePeerId === peerId) renderMessages();
-          showToast("對方目前離線或連線已中斷");
+          showToast("目前尚未連線到中繼伺服器或對方離線");
         }
       }
 
@@ -2071,7 +2188,9 @@
             ? "P2P 無伺服器直連"
             : peer.transport === "bc"
               ? "同機分頁加密"
-              : "本地測試模式";
+              : peer.transport === "relay"
+                ? "零知識自動重連"
+                : "本地測試模式";
         $("headerPeerStatus").textContent = `${peer.online ? "🟢 線上" : "⚪ 離線"} · ${transportLabel}`;
         $("ttlSelect").value = String(peer.ttlSeconds || 0);
         updateTtlHint();
@@ -2259,6 +2378,296 @@
       }
 
       /* =========================================================
+       * 10b. Zero-Knowledge Blind Relay (MQTT 3.1.1 over WSS)
+       *      Enables "Add Friend Once, Auto-Reconnect Forever"
+       * ========================================================= */
+      const BlindRelay = {
+        brokers: [
+          "wss://broker.emqx.io:8084/mqtt",
+          "wss://broker.hivemq.com:8884/mqtt"
+        ],
+        brokerIdx: 0,
+        ws: null,
+        connected: false,
+        pingTimer: null,
+        reconnectTimer: null,
+
+        encodeStr(str) {
+          const bytes = new TextEncoder().encode(str);
+          const out = new Uint8Array(2 + bytes.length);
+          out[0] = (bytes.length >> 8) & 0xff;
+          out[1] = bytes.length & 0xff;
+          out.set(bytes, 2);
+          return out;
+        },
+
+        encodeRemLen(len) {
+          const out = [];
+          do {
+            let b = len % 128;
+            len = Math.floor(len / 128);
+            if (len > 0) b |= 128;
+            out.push(b);
+          } while (len > 0);
+          return new Uint8Array(out);
+        },
+
+        buildPacket(headerByte, payloadParts) {
+          let total = 0;
+          payloadParts.forEach((p) => (total += p.length));
+          const rem = this.encodeRemLen(total);
+          const pkt = new Uint8Array(1 + rem.length + total);
+          pkt[0] = headerByte;
+          pkt.set(rem, 1);
+          let off = 1 + rem.length;
+          payloadParts.forEach((p) => {
+            pkt.set(p, off);
+            off += p.length;
+          });
+          return pkt;
+        },
+
+        connect() {
+          if (this.ws && (this.ws.readyState === 0 || this.ws.readyState === 1)) return;
+          const url = this.brokers[this.brokerIdx % this.brokers.length];
+          this.updateBadge("連線中...");
+          try {
+            const ws = new WebSocket(url, "mqtt");
+            ws.binaryType = "arraybuffer";
+            this.ws = ws;
+
+            ws.onopen = () => {
+              const cid = "pc_" + state.tabId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 18);
+              const vh = new Uint8Array([0, 4, 77, 81, 84, 84, 4, 2, 0, 60]); // MQTT 3.1.1, clean, keepalive 60s
+              const pkt = this.buildPacket(0x10, [vh, this.encodeStr(cid)]);
+              ws.send(pkt);
+            };
+
+            ws.onmessage = async (ev) => {
+              const buf = new Uint8Array(ev.data);
+              let pos = 0;
+              while (pos < buf.length) {
+                const type = buf[pos] >> 4;
+                let mult = 1, remLen = 0, idx = pos + 1;
+                while (idx < buf.length) {
+                  const b = buf[idx++];
+                  remLen += (b & 127) * mult;
+                  mult *= 128;
+                  if ((b & 128) === 0) break;
+                }
+                const body = buf.slice(idx, idx + remLen);
+                pos = idx + remLen;
+
+                if (type === 2) { // CONNACK
+                  this.connected = true;
+                  this.updateBadge("🟢 自動重連就緒");
+                  this.subscribe(`pc-e2ee/v1/${state.tabId}`);
+                  this.pingAllFriends();
+                  clearInterval(this.pingTimer);
+                  this.pingTimer = setInterval(() => {
+                    if (this.connected && this.ws && this.ws.readyState === 1) {
+                      this.ws.send(new Uint8Array([0xc0, 0x00])); // PINGREQ
+                      this.pingAllFriends();
+                    }
+                  }, 25000);
+                } else if (type === 3) { // PUBLISH
+                  const tLen = (body[0] << 8) | body[1];
+                  const qos = (buf[pos - remLen - 1] >> 1) & 0x03;
+                  let msgStart = 2 + tLen + (qos > 0 ? 2 : 0);
+                  const msgStr = new TextDecoder().decode(body.slice(msgStart));
+                  try {
+                    await this.handleIncoming(JSON.parse(msgStr));
+                  } catch {}
+                }
+              }
+            };
+
+            ws.onclose = ws.onerror = () => {
+              this.connected = false;
+              clearInterval(this.pingTimer);
+              this.updateBadge("重新連線中...");
+              clearTimeout(this.reconnectTimer);
+              this.brokerIdx++;
+              this.reconnectTimer = setTimeout(() => this.connect(), 4000);
+            };
+          } catch {
+            this.updateBadge("離線");
+          }
+        },
+
+        subscribe(topic) {
+          if (!this.ws || this.ws.readyState !== 1) return;
+          const pkt = this.buildPacket(0x82, [new Uint8Array([0, 1]), this.encodeStr(topic), new Uint8Array([0])]);
+          this.ws.send(pkt);
+        },
+
+        publish(topic, obj) {
+          if (!this.ws || this.ws.readyState !== 1) return;
+          const payloadBytes = new TextEncoder().encode(JSON.stringify(obj));
+          const pkt = this.buildPacket(0x30, [this.encodeStr(topic), payloadBytes]);
+          this.ws.send(pkt);
+        },
+
+        updateBadge(text) {
+          const el = $("relayStatusBadge");
+          if (el) el.textContent = text;
+        },
+
+        async sendEncryptedEnvelope(peer, kind, data) {
+          if (!peer.aesKey) return;
+          const enc = await CryptoEngine.encryptJSON(peer.aesKey, { kind, data });
+          this.publish(`pc-e2ee/v1/${peer.id}`, {
+            v: 1,
+            fromId: state.tabId,
+            fromName: state.nickname,
+            fromPubB64: state.identity.pubB64,
+            enc
+          });
+        },
+
+        async pingAllFriends() {
+          for (const p of state.peers.values()) {
+            if (!p.isGroup && p.transport !== "bot" && p.aesKey) {
+              await this.sendEncryptedEnvelope(p, "presence-ping", { ts: Date.now() });
+            }
+          }
+        },
+
+        async handleIncoming(pkt) {
+          if (!pkt || pkt.v !== 1 || !pkt.fromId || !pkt.fromPubB64 || !pkt.enc) return;
+          if (pkt.fromId === state.tabId) return;
+
+          let peer = state.peers.get(pkt.fromId);
+          if (!peer) {
+            peer = ensurePeer(pkt.fromId, {
+              name: pkt.fromName || "新好友",
+              transport: "relay",
+              online: true
+            });
+          }
+          if (!peer.aesKey) {
+            await setupPeerCrypto(peer, pkt.fromPubB64);
+          }
+          peer.name = pkt.fromName || peer.name;
+          peer.online = true;
+
+          let plain;
+          try {
+            plain = await CryptoEngine.decryptJSON(peer.aesKey, pkt.enc);
+          } catch {
+            return;
+          }
+
+          if (plain.kind === "friend-hello") {
+            await saveVault();
+            await this.sendEncryptedEnvelope(peer, "presence-ack", { ts: Date.now() });
+            showToast(`🤝 「${peer.name}」已加你為好友並自動連線！`);
+            renderChatList();
+          } else if (plain.kind === "presence-ping") {
+            await this.sendEncryptedEnvelope(peer, "presence-ack", { ts: Date.now() });
+            renderChatList();
+            if (state.activePeerId === peer.id) renderActiveChatHeader();
+          } else if (plain.kind === "presence-ack") {
+            renderChatList();
+            if (state.activePeerId === peer.id) renderActiveChatHeader();
+          } else if (plain.kind === "chat-msg") {
+            const d = plain.data;
+            const ttl = Number(d.ttl) || 0;
+            const ts = d.ts || Date.now();
+            peer.messages.push({
+              id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+              sender: "peer",
+              senderName: peer.name,
+              type: d.type,
+              text: d.text || "",
+              stickerId: d.stickerId || "",
+              imageData: d.imageData || "",
+              ts,
+              dayKey: getLocalDayKey(ts),
+              ttl,
+              expiresAt: ttl > 0 ? Date.now() + ttl * 1000 : null
+            });
+            if (state.activePeerId === peer.id) renderMessages();
+            else peer.unread += 1;
+            renderChatList();
+          } else if (plain.kind === "group-msg") {
+            const g = plain.data;
+            const members = Array.from(new Set([...(g.memberIds || []), peer.id])).filter((id) => id !== state.tabId);
+            const grp = ensurePeer(g.groupId, {
+              name: g.groupName || "加密群組",
+              isGroup: true,
+              transport: "group",
+              memberIds: members,
+              online: true
+            });
+            const d = g.inner;
+            const ttl = Number(d.ttl) || 0;
+            const ts = d.ts || Date.now();
+            grp.messages.push({
+              id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+              sender: "peer",
+              senderName: peer.name,
+              type: d.type,
+              text: d.text || "",
+              stickerId: d.stickerId || "",
+              imageData: d.imageData || "",
+              ts,
+              dayKey: getLocalDayKey(ts),
+              ttl,
+              expiresAt: ttl > 0 ? Date.now() + ttl * 1000 : null
+            });
+            await saveVault();
+            if (state.activePeerId === grp.id) renderMessages();
+            else grp.unread += 1;
+            renderChatList();
+          }
+        }
+      };
+
+      function getMyFriendCode() {
+        return btoa(unescape(encodeURIComponent(JSON.stringify({
+          id: state.tabId,
+          name: state.nickname,
+          pubB64: state.identity.pubB64
+        }))));
+      }
+
+      function refreshMyFriendLinkUI() {
+        const code = getMyFriendCode();
+        const base = location.href.split("?")[0].split("#")[0];
+        const link = `${base}?add=${encodeURIComponent(code)}`;
+        if ($("myFriendLinkBox")) $("myFriendLinkBox").value = link;
+      }
+
+      async function addFriendFromInput(rawInput) {
+        let str = (rawInput || "").trim();
+        if (!str) return showToast("請先貼上對方的好友連結或代碼");
+        try {
+          if (str.includes("?add=")) {
+            const u = new URL(str);
+            str = u.searchParams.get("add") || str;
+          }
+          const parsed = JSON.parse(decodeURIComponent(escape(atob(str))));
+          if (!parsed.id || !parsed.pubB64) throw new Error("invalid");
+          if (parsed.id === state.tabId) return showToast("不能加自己為好友");
+
+          const peer = ensurePeer(parsed.id, {
+            name: parsed.name || "加密好友",
+            transport: "relay",
+            online: false
+          });
+          await setupPeerCrypto(peer, parsed.pubB64);
+          await saveVault();
+          BlindRelay.sendEncryptedEnvelope(peer, "friend-hello", { ts: Date.now() });
+          showToast(`✅ 已新增好友「${peer.name}」，以後打開會自動重連！`);
+          selectPeer(peer.id);
+          switchTab("chats");
+        } catch {
+          showToast("❌ 好友代碼或連結格式無效");
+        }
+      }
+
+      /* =========================================================
        * 11. Event Bindings & Initialization
        * ========================================================= */
       function bindEvents() {
@@ -2364,6 +2773,20 @@
         $("closeVerifyModal2").onclick = () => $("verifyModal").classList.remove("open");
 
         // Connect tab actions
+        $("copyFriendLinkBtn").onclick = () => {
+          if (!$("myFriendLinkBox").value) return;
+          navigator.clipboard.writeText($("myFriendLinkBox").value);
+          showToast("已複製永久好友連結！");
+        };
+        $("copyFriendCodeBtn").onclick = () => {
+          navigator.clipboard.writeText(getMyFriendCode());
+          showToast("已複製好友代碼！");
+        };
+        $("addFriendBtn").onclick = () => {
+          addFriendFromInput($("addFriendInput").value);
+          $("addFriendInput").value = "";
+        };
+
         $("discoverLocalTabsBtn").onclick = discoverLocalTabs;
         $("createOfferBtn").onclick = createP2POffer;
         $("acceptOfferBtn").onclick = acceptP2POffer;
@@ -2386,18 +2809,35 @@
           if (val) {
             state.nickname = val;
             $("myAvatarText").textContent = val.charAt(0).toUpperCase();
+            refreshMyFriendLinkUI();
+            saveVault();
             showToast("匿名暱稱已更新");
           }
         };
 
         $("rotateKeysBtn").onclick = async () => {
           state.identity = await CryptoEngine.generateIdentity();
+          state.tabId = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
           $("myFingerprintText").textContent = state.identity.fingerprint;
+          refreshMyFriendLinkUI();
+          await saveVault();
+          BlindRelay.subscribe(`pc-e2ee/v1/${state.tabId}`);
           showToast("🔑 已重新生成全新 ECDH 金鑰身分");
         };
 
+        $("optSaveVault").onchange = async (e) => {
+          state.settings.saveVault = e.target.checked;
+          if (!e.target.checked) {
+            try { localStorage.removeItem(VAULT_KEY); } catch {}
+            showToast("已關閉記憶身分（關閉分頁即全數清除）");
+          } else {
+            await saveVault();
+            showToast("已開啟記憶身分與好友名單");
+          }
+        };
         $("optRamOnly").onchange = (e) => {
           state.settings.ramOnly = e.target.checked;
+          saveVault();
           showToast(e.target.checked ? "純記憶體模式已開啟" : "已關閉純記憶體模式");
         };
         $("optDailyWipe").onchange = (e) => {
@@ -2464,13 +2904,27 @@
           alert("您的瀏覽器環境不支援 Web Crypto API（請使用 HTTPS、localhost 或現代瀏覽器開啟）。");
           return;
         }
-        state.identity = await CryptoEngine.generateIdentity();
+        const loaded = await loadVault();
+        if (!loaded) {
+          state.identity = await CryptoEngine.generateIdentity();
+          await saveVault();
+        }
         $("myFingerprintText").textContent = state.identity.fingerprint;
         $("myAvatarText").textContent = state.nickname.charAt(0).toUpperCase();
+        $("nicknameInput").value = state.nickname;
 
         initBroadcastChannel();
         bindEvents();
+        refreshMyFriendLinkUI();
         renderChatList();
+        BlindRelay.connect();
+
+        const params = new URLSearchParams(location.search);
+        const addCode = params.get("add");
+        if (addCode) {
+          history.replaceState(null, "", location.pathname);
+          await addFriendFromInput(addCode);
+        }
       }
 
       boot();
