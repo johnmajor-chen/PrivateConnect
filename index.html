@@ -1224,13 +1224,7 @@
 
           <div class="chat-header-actions">
             <button class="icon-btn" id="verifyKeyBtn" title="比對雙方安全碼指紋">🔑 安全碼</button>
-            <select class="icon-btn" id="ttlSelect" title="設定閱後即焚計時器">
-              <option value="0">🔥 焚毀: 關閉</option>
-              <option value="10">🔥 10 秒後焚毀</option>
-              <option value="30">🔥 30 秒後焚毀</option>
-              <option value="60">🔥 1 分鐘後焚毀</option>
-              <option value="300">🔥 5 分鐘後焚毀</option>
-            </select>
+            <span class="icon-btn active" id="ttlFixedBadge" title="所有訊息 30 分鐘後自動永久銷毀">🔥 30 分鐘後銷毀</span>
             <button class="icon-btn danger" id="clearChatBtn" title="清空此聊天室訊息">清空</button>
           </div>
         </header>
@@ -1577,7 +1571,7 @@
             aesKey: data.aesKey || null,
             safetyCode: data.safetyCode || null,
             online: Boolean(data.online),
-            ttlSeconds: 0,
+            ttlSeconds: 1800,
             unread: 0,
             messages: [],
             dc: data.dc || null,
@@ -1608,7 +1602,7 @@
 
         const now = Date.now();
         const msgId = crypto.randomUUID ? crypto.randomUUID() : String(now + Math.random());
-        const ttl = peer.ttlSeconds || 0;
+        const ttl = 1800;
         const msg = {
           id: msgId,
           sender: "me",
@@ -2035,7 +2029,7 @@
           } else {
             reply = `收到：「${userMsg.text.slice(0, 40)}」\n在真實 P2P 模式中，此訊息會由 AES-256-GCM 加密後直傳給對方，不經過任何伺服器。`;
           }
-          const ttl = peer.ttlSeconds || 0;
+          const ttl = 1800;
           const replyNow = Date.now();
           peer.messages.push({
             id: String(replyNow + Math.random()),
@@ -2192,7 +2186,6 @@
                 ? "零知識自動重連"
                 : "本地測試模式";
         $("headerPeerStatus").textContent = `${peer.online ? "🟢 線上" : "⚪ 離線"} · ${transportLabel}`;
-        $("ttlSelect").value = String(peer.ttlSeconds || 0);
         updateTtlHint();
       }
 
@@ -2200,9 +2193,12 @@
         const peer = state.peers.get(state.activePeerId);
         if (!peer) return;
         const dailyNote = state.settings.dailyWipe ? " · 🌙 當日 00:00 歸零" : "";
-        $("ttlHintLabel").textContent = peer.ttlSeconds > 0
-          ? `🔥 閱後即焚：${peer.ttlSeconds} 秒後自動銷毀${dailyNote}`
-          : `🔒 端對端加密中 (AES-256-GCM)${dailyNote}`;
+        $("ttlHintLabel").textContent = `🔥 所有訊息 30 分鐘後自動銷毀${dailyNote}`;
+      }
+
+      function formatTtlRemaining(remSec) {
+        if (remSec >= 60) return `🔥 ${Math.ceil(remSec / 60)}m`;
+        return `🔥 ${remSec}s`;
       }
 
       function renderMessages() {
@@ -2235,7 +2231,7 @@
           let ttlHtml = "";
           if (m.expiresAt) {
             const rem = Math.max(0, Math.ceil((m.expiresAt - now) / 1000));
-            ttlHtml = `<span class="ttl-chip" data-expires="${m.expiresAt}">🔥 ${rem}s</span>`;
+            ttlHtml = `<span class="ttl-chip" data-expires="${m.expiresAt}">${formatTtlRemaining(rem)}</span>`;
           }
 
           const senderLabel = (peer.isGroup && m.sender === "peer" && m.senderName)
@@ -2285,7 +2281,7 @@
           document.querySelectorAll(".ttl-chip[data-expires]").forEach((el) => {
             const exp = Number(el.getAttribute("data-expires"));
             const rem = Math.max(0, Math.ceil((exp - now) / 1000));
-            el.textContent = `🔥 ${rem}s`;
+            el.textContent = formatTtlRemaining(rem);
           });
         }
       }, 1000);
@@ -2576,7 +2572,7 @@
             if (state.activePeerId === peer.id) renderActiveChatHeader();
           } else if (plain.kind === "chat-msg") {
             const d = plain.data;
-            const ttl = Number(d.ttl) || 0;
+            const ttl = Number(d.ttl) || 1800;
             const ts = d.ts || Date.now();
             peer.messages.push({
               id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
@@ -2605,7 +2601,7 @@
               online: true
             });
             const d = g.inner;
-            const ttl = Number(d.ttl) || 0;
+            const ttl = Number(d.ttl) || 1800;
             const ts = d.ts || Date.now();
             grp.messages.push({
               id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
@@ -2745,15 +2741,6 @@
           const file = e.target.files[0];
           if (file) stripExifAndSend(file);
           e.target.value = "";
-        };
-
-        // TTL selector
-        $("ttlSelect").onchange = (e) => {
-          const peer = state.peers.get(state.activePeerId);
-          if (!peer) return;
-          peer.ttlSeconds = Number(e.target.value);
-          updateTtlHint();
-          showToast(peer.ttlSeconds > 0 ? `已開啟 ${peer.ttlSeconds} 秒閱後即焚` : "已關閉閱後即焚");
         };
 
         // Clear chat
