@@ -2447,7 +2447,8 @@
               const buf = new Uint8Array(ev.data);
               let pos = 0;
               while (pos < buf.length) {
-                const type = buf[pos] >> 4;
+                const fixedHeader = buf[pos];
+                const type = fixedHeader >> 4;
                 let mult = 1, remLen = 0, idx = pos + 1;
                 while (idx < buf.length) {
                   const b = buf[idx++];
@@ -2472,12 +2473,14 @@
                   }, 25000);
                 } else if (type === 3) { // PUBLISH
                   const tLen = (body[0] << 8) | body[1];
-                  const qos = (buf[pos - remLen - 1] >> 1) & 0x03;
+                  const qos = (fixedHeader >> 1) & 0x03;
                   let msgStart = 2 + tLen + (qos > 0 ? 2 : 0);
                   const msgStr = new TextDecoder().decode(body.slice(msgStart));
                   try {
                     await this.handleIncoming(JSON.parse(msgStr));
-                  } catch {}
+                  } catch (e) {
+                    console.warn("Relay parse error:", e);
+                  }
                 }
               }
             };
@@ -2564,6 +2567,7 @@
             showToast(`🤝 「${peer.name}」已加你為好友並自動連線！`);
             renderChatList();
           } else if (plain.kind === "presence-ping") {
+            await saveVault();
             await this.sendEncryptedEnvelope(peer, "presence-ack", { ts: Date.now() });
             renderChatList();
             if (state.activePeerId === peer.id) renderActiveChatHeader();
